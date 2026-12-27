@@ -1,3 +1,4 @@
+const viewHeight = () => document.querySelector('.focus-pin')?.offsetHeight || window.innerHeight;
     (() => {
       const stage = document.querySelector('.stage');
       const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -198,7 +199,7 @@
         };
         const scrollToCard = (index) => {
           const nextIndex = Math.max(0, Math.min(cards.length - 1, index));
-          const range = Math.max(gallery.offsetHeight - window.innerHeight, 0);
+          const range = Math.max(gallery.offsetHeight - viewHeight(), 0);
           const sectionTop = gallery.getBoundingClientRect().top + window.scrollY;
           const progress = cards.length > 1 ? nextIndex / (cards.length - 1) : 0;
           window.scrollTo({
@@ -217,7 +218,7 @@
           }
         });
         const updateGallery = () => {
-          const range = Math.max(gallery.offsetHeight - window.innerHeight, 1);
+          const range = Math.max(gallery.offsetHeight - viewHeight(), 1);
           const rect = gallery.getBoundingClientRect();
           const progress = Math.max(0, Math.min(1, -rect.top / range));
           const nextIndex = Math.round(progress * (cards.length - 1));
@@ -249,7 +250,7 @@
             event.preventDefault();
             return;
           }
-          const range = Math.max(gallery.offsetHeight - window.innerHeight, 1);
+          const range = Math.max(gallery.offsetHeight - viewHeight(), 1);
           const progress = Math.max(0, Math.min(1, -gallery.getBoundingClientRect().top / range));
           const currentIndex = Math.round(progress * (cards.length - 1));
           const nextIndex = currentIndex + (event.deltaY > 0 ? 1 : -1);
@@ -271,7 +272,7 @@
             touchHandled = true;
             return;
           }
-          const range = Math.max(gallery.offsetHeight - window.innerHeight, 1);
+          const range = Math.max(gallery.offsetHeight - viewHeight(), 1);
           const progress = Math.max(0, Math.min(1, -gallery.getBoundingClientRect().top / range));
           const currentIndex = Math.round(progress * (cards.length - 1));
           const nextIndex = currentIndex + (deltaY > 0 ? 1 : -1);
@@ -294,8 +295,8 @@
           });
           viewport.style.overflowX = 'hidden';
           viewport.style.scrollSnapType = 'none';
-          gallery.style.height = `${window.innerHeight * cards.length}px`;
-          const range = Math.max(gallery.offsetHeight - window.innerHeight, 1);
+          gallery.style.height = `calc(max(100svh, 620px) * ${cards.length})`;
+          const range = Math.max(gallery.offsetHeight - viewHeight(), 1);
           const progress = Math.max(0, Math.min(1, -gallery.getBoundingClientRect().top / range));
           const index = Math.round(progress * (cards.length - 1));
           setActiveCard(index);
@@ -352,3 +353,37 @@
       }
     })();
 
+
+// Cross-fade sections into each other as they scroll past
+(() => {
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const list = [...document.querySelectorAll('main > section:not(.hero)')];
+  const ease = (v) => { const t = Math.max(0, Math.min(1, v)); return t * t * (3 - 2 * t); };
+  let queued = false;
+  const paint = () => {
+    queued = false;
+    const h = window.innerHeight;
+    list.forEach((s) => {
+      const r = s.getBoundingClientRect();
+      const enter = ease((h - r.top) / (h * 0.5));
+      const leave = s.id === 'contact' ? 1 : ease(r.bottom / (h * 0.45));
+      s.style.opacity = Math.min(enter, leave).toFixed(3);
+    });
+  };
+  const queue = () => { if (!queued) { queued = true; requestAnimationFrame(paint); } };
+  addEventListener('scroll', queue, { passive: true });
+  addEventListener('resize', queue);
+  paint();
+})();
+
+// Internship roadmap: draw the road and reveal each stop
+(() => {
+  const road = document.querySelector('.road');
+  if (!road || matchMedia('(prefers-reduced-motion: reduce)').matches || !('IntersectionObserver' in window)) { road?.style.setProperty('--fill', 1); return; }
+  road.classList.add('armed');
+  const seen = new IntersectionObserver((entries) => entries.forEach((e) => { if (e.isIntersecting) { e.target.classList.add('in'); seen.unobserve(e.target); } }), { rootMargin: '0px 0px -12% 0px' });
+  road.querySelectorAll('li').forEach((li) => seen.observe(li));
+  const draw = () => { const r = road.getBoundingClientRect(); road.style.setProperty('--fill', Math.max(0, Math.min(1, (window.innerHeight * 0.7 - r.top) / r.height)).toFixed(3)); };
+  addEventListener('scroll', draw, { passive: true });
+  draw();
+})();
